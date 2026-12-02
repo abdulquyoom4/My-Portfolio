@@ -1,3 +1,5 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+
 const categories = [
   {
     title: 'Frontend',
@@ -81,7 +83,10 @@ const Chip = ({ name, mono }) => (
 )
 
 const CategoryCard = ({ title, blurb, icon, items }) => (
-  <div className="group relative bg-card border border-border rounded-2xl p-6 overflow-hidden transition-colors duration-300 hover:border-accent/40">
+  <div
+    data-slide
+    className="group relative snap-start shrink-0 basis-full md:basis-[calc(50%-12px)] lg:basis-[calc(33.333%-16px)] bg-card border border-border rounded-2xl p-6 overflow-hidden transition-colors duration-300 hover:border-accent/40"
+  >
     <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-accent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
 
     <div className="flex items-center gap-4 mb-5">
@@ -105,7 +110,7 @@ const CategoryCard = ({ title, blurb, icon, items }) => (
       </div>
     </div>
 
-    <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-2.5">
+    <ul className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-1 gap-2.5">
       {items.map((item) => (
         <Chip key={item.name} {...item} />
       ))}
@@ -113,20 +118,109 @@ const CategoryCard = ({ title, blurb, icon, items }) => (
   </div>
 )
 
-const Skills = () => (
-  <section id="skills" className="py-20 px-8 md:px-16 max-w-7xl mx-auto">
-    <p className="font-mono text-accent text-xs tracking-[3px] mb-3">EXPERTISE</p>
-    <h2 className="text-4xl font-extrabold mb-3">Tech Stack</h2>
-    <p className="text-muted max-w-xl mb-12">
-      The tools I use to design, build and ship full-stack web and mobile products.
-    </p>
-
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-      {categories.map((c) => (
-        <CategoryCard key={c.title} {...c} />
-      ))}
-    </div>
-  </section>
+const ArrowButton = ({ dir, onClick, disabled }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    disabled={disabled}
+    aria-label={dir === 'prev' ? 'Previous category' : 'Next category'}
+    className="w-11 h-11 rounded-full border border-border bg-card text-primary flex items-center justify-center transition hover:border-accent hover:text-accent disabled:opacity-30 disabled:pointer-events-none"
+  >
+    <svg
+      viewBox="0 0 24 24"
+      className="w-5 h-5"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={dir === 'prev' ? 'M15 18l-6-6 6-6' : 'M9 18l6-6-6-6'} />
+    </svg>
+  </button>
 )
+
+const GAP = 24
+
+const Skills = () => {
+  const trackRef = useRef(null)
+  const [page, setPage] = useState(0)
+  const [pages, setPages] = useState(categories.length)
+
+  const measure = useCallback(() => {
+    const el = trackRef.current
+    const slide = el?.querySelector('[data-slide]')
+    if (!el || !slide) return
+    const step = slide.offsetWidth + GAP
+    const perView = Math.max(1, Math.round((el.clientWidth + GAP) / step))
+    const total = Math.max(1, categories.length - perView + 1)
+    setPages(total)
+    const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 4
+    setPage(atEnd ? total - 1 : Math.min(total - 1, Math.round(el.scrollLeft / step)))
+  }, [])
+
+  useEffect(() => {
+    measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [measure])
+
+  const goTo = (i) => {
+    const el = trackRef.current
+    const slide = el?.querySelector('[data-slide]')
+    if (!el || !slide) return
+    el.scrollTo({ left: i * (slide.offsetWidth + GAP), behavior: 'smooth' })
+  }
+
+  const onKeyDown = (e) => {
+    if (e.key === 'ArrowRight') goTo(Math.min(pages - 1, page + 1))
+    if (e.key === 'ArrowLeft') goTo(Math.max(0, page - 1))
+  }
+
+  return (
+    <section id="skills" className="py-20 px-8 md:px-16 max-w-7xl mx-auto">
+      <div className="flex items-end justify-between gap-6 mb-10">
+        <div>
+          <p className="font-mono text-accent text-xs tracking-[3px] mb-3">EXPERTISE</p>
+          <h2 className="text-4xl font-extrabold mb-3">Tech Stack</h2>
+          <p className="text-muted max-w-xl">
+            The tools I use to design, build and ship full-stack web and mobile products.
+          </p>
+        </div>
+        <div className="hidden sm:flex gap-3">
+          <ArrowButton dir="prev" onClick={() => goTo(page - 1)} disabled={page === 0} />
+          <ArrowButton dir="next" onClick={() => goTo(page + 1)} disabled={page >= pages - 1} />
+        </div>
+      </div>
+
+      <div
+        ref={trackRef}
+        onScroll={measure}
+        onKeyDown={onKeyDown}
+        tabIndex={0}
+        aria-label="Tech stack slider"
+        className="flex gap-6 overflow-x-auto snap-x snap-mandatory scroll-smooth [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden focus:outline-none"
+      >
+        {categories.map((c) => (
+          <CategoryCard key={c.title} {...c} />
+        ))}
+      </div>
+
+      <div className="flex items-center justify-center gap-2 mt-8">
+        {Array.from({ length: pages }).map((_, i) => (
+          <button
+            key={i}
+            type="button"
+            onClick={() => goTo(i)}
+            aria-label={`Go to slide ${i + 1}`}
+            aria-current={i === page}
+            className={`w-2.5 h-2.5 rounded-full ${i === page ? 'bg-accent' : 'bg-border'}`}
+          />
+        ))}
+      </div>
+    </section>
+  )
+}
 
 export default Skills

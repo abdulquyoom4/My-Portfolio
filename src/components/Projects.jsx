@@ -167,13 +167,12 @@ const Projects = () => {
         onKeyDown={onKeyDown}
         tabIndex={0}
         aria-label="Projects slider"
-        className="flex gap-6 overflow-x-auto snap-x snap-mandatory scroll-smooth no-scrollbar focus:outline-none"
+        className="flex gap-6 overflow-x-auto snap-x snap-mandatory scroll-smooth [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden focus:outline-none"
       >
         {projects.map((project, i) => (
           <ProjectCard key={project.id} project={project} index={i} />
         ))}
       </div>
-
       <div className="flex items-center justify-center gap-2 mt-8">
         {Array.from({ length: pages }).map((_, i) => (
           <button
